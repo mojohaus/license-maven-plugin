@@ -38,6 +38,7 @@ import java.util.TreeMap;
 
 import org.apache.maven.artifact.Artifact;
 import org.apache.maven.model.Repository;
+import org.apache.maven.model.building.ModelBuildingException;
 import org.apache.maven.project.MavenProject;
 import org.codehaus.mojo.license.utils.MojoHelper;
 import org.eclipse.aether.repository.RemoteRepository;
@@ -148,8 +149,13 @@ public class DependenciesTool {
                 LOG.debug("add dependency [{}] (from cache)", id);
             } else {
                 // build project from its POM, with the repositories declared by the POMs on its dependency trail
-                depMavenProject =
-                        projectBuilder.build(artifact, repositoriesFor(artifact, remoteRepositories, builtProjects));
+                try {
+                    depMavenProject = projectBuilder.build(
+                            artifact, repositoriesFor(artifact, remoteRepositories, builtProjects));
+                } catch (ModelBuildingException e) {
+                    LOG.warn("Unable to obtain POM for artifact: {}", artifact, e);
+                    continue;
+                }
                 depMavenProject.getArtifact().setScope(artifact.getScope());
 
                 // In case maven-metadata.xml has different artifactId, groupId or version.
