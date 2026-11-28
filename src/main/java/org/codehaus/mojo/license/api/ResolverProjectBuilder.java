@@ -82,14 +82,16 @@ public class ResolverProjectBuilder {
     private Provider<MavenSession> mavenSessionProvider;
 
     /**
-     * Builds the effective project for a dependency artifact. When the POM cannot be read, a stub carrying the
-     * dependency coordinates is returned, matching the old {@code allowStubModel} behaviour.
+     * Builds the effective project for a dependency artifact. When the POM cannot be resolved, a stub carrying the
+     * dependency coordinates is returned, matching the old {@code allowStubModel} behaviour. A POM that resolves but
+     * cannot be built is reported to the caller.
      *
      * @param artifact     the dependency artifact
      * @param repositories the repositories to resolve the POM and its parents from
      * @return the dependency project, never {@code null}
+     * @throws ModelBuildingException if the POM or one of its parents cannot be built into an effective model
      */
-    public MavenProject build(Artifact artifact, List<RemoteRepository> repositories) {
+    public MavenProject build(Artifact artifact, List<RemoteRepository> repositories) throws ModelBuildingException {
         try {
             RepositorySystemSession session = mavenSessionProvider.get().getRepositorySession();
             File pomFile = resolvePom(newPomArtifact(artifact), repositories, session);
@@ -105,8 +107,8 @@ public class ResolverProjectBuilder {
             project.setFile(pomFile);
             project.setArtifact(newArtifact(artifact));
             return project;
-        } catch (ArtifactResolutionException | ModelBuildingException e) {
-            LOG.debug("Unable to read the POM of {}", artifact.getId(), e);
+        } catch (ArtifactResolutionException e) {
+            LOG.debug("Unable to resolve the POM of {}", artifact.getId(), e);
             return stub(artifact);
         }
     }
@@ -226,6 +228,11 @@ public class ResolverProjectBuilder {
         @Override
         public void addRepository(Repository repository, boolean replace) {
             RemoteRepository remote = toRemoteRepository(repository);
+            boolean known =
+                    repositories.stream().anyMatch(existing -> existing.getId().equals(remote.getId()));
+            if (known && !replace) {
+                return;
+            }
             repositories.removeIf(existing -> existing.getId().equals(remote.getId()));
             repositories.add(remote);
         }

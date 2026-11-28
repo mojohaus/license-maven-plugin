@@ -32,6 +32,7 @@ import java.util.Map;
 import java.util.Set;
 
 import org.apache.maven.artifact.Artifact;
+import org.apache.maven.model.building.ModelBuildingException;
 import org.apache.maven.project.MavenProject;
 import org.codehaus.mojo.license.api.ArtifactFilters;
 import org.codehaus.mojo.license.api.DefaultThirdPartyTool;
@@ -136,22 +137,27 @@ public class LicensedArtifactResolver {
             } else {
                 // build project
                 final Builder laBuilder = LicensedArtifact.builder(artifact, extendedInfo);
-                final MavenProject project = projectBuilder.build(artifact, remoteRepositories);
-                if (extendedInfo) {
-                    laBuilder.setName(project.getName());
-                    laBuilder.setInceptionYear(project.getInceptionYear());
-                    laBuilder.setOrganization(project.getOrganization());
-                    laBuilder.setDevelopers(project.getDevelopers());
-                    laBuilder.setUrl(project.getUrl());
-                    laBuilder.setScm(project.getScm());
-                }
-                List<org.apache.maven.model.License> lics = project.getLicenses();
-                if (lics != null) {
-                    for (org.apache.maven.model.License lic : lics) {
-                        final String mergedLicense = mergedLicenses.getOrDefault(lic.getName(), lic.getName());
-                        laBuilder.license(
-                                new License(mergedLicense, lic.getUrl(), lic.getDistribution(), lic.getComments()));
+                try {
+                    final MavenProject project = projectBuilder.build(artifact, remoteRepositories);
+                    if (extendedInfo) {
+                        laBuilder.setName(project.getName());
+                        laBuilder.setInceptionYear(project.getInceptionYear());
+                        laBuilder.setOrganization(project.getOrganization());
+                        laBuilder.setDevelopers(project.getDevelopers());
+                        laBuilder.setUrl(project.getUrl());
+                        laBuilder.setScm(project.getScm());
                     }
+                    List<org.apache.maven.model.License> lics = project.getLicenses();
+                    if (lics != null) {
+                        for (org.apache.maven.model.License lic : lics) {
+                            final String mergedLicense = mergedLicenses.getOrDefault(lic.getName(), lic.getName());
+                            laBuilder.license(
+                                    new License(mergedLicense, lic.getUrl(), lic.getDistribution(), lic.getComments()));
+                        }
+                    }
+                } catch (ModelBuildingException e) {
+                    laBuilder.errorMessage("Could not create effective POM for '" + id + "': "
+                            + e.getClass().getSimpleName() + ": " + e.getMessage());
                 }
 
                 depMavenProject = laBuilder.build();

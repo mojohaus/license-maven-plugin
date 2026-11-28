@@ -4,7 +4,7 @@ package org.codehaus.mojo.license.api;
  * #%L
  * License Maven Plugin
  * %%
- * Copyright (C) 2011 CodeLutin, Codehaus, Tony Chemit
+ * Copyright (C) 2026 Codehaus
  * %%
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU Lesser General Public License as
