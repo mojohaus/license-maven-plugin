@@ -248,8 +248,8 @@ public abstract class AbstractFileHeaderMojo extends AbstractLicenseNameMojo {
     /**
      * Specific patterns to include, separated by a comma. By default, all files below a root are included.
      * <p>
-     * The patterns are Ant-style and are matched against the path of each file relative to the
-     * <code>roots</code>, not against its absolute path or the project base directory. A <code>*</code> does not
+     * The patterns are Ant-style. Relative patterns are matched against the path of each file relative to the
+     * <code>roots</code>; absolute patterns are relativized against each matching root. A <code>*</code> does not
      * cross directory boundaries and <code>**</code> matches any number of directories, so <code>*.java</code>
      * only matches files directly in a root and <code>** /*.java</code> matches them at any depth.
      * <p>
