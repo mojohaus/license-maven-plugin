@@ -1,6 +1,3 @@
-title: Comment style List Examples
-date: 2011-09-14
-
 <!--
 #%L
 License Maven Plugin
