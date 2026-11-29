@@ -29,8 +29,13 @@ import javax.inject.Singleton;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
 
 import org.apache.maven.artifact.Artifact;
 import org.apache.maven.artifact.DefaultArtifact;
@@ -134,6 +139,25 @@ public class ResolverProjectBuilder {
         return builder.build();
     }
 
+    /**
+     * Converts repositories declared in POMs to the repositories to resolve from, applying the mirrors, proxies and
+     * authentication of the settings as Maven does for the repositories of a project.
+     *
+     * @param repositories the POM repositories
+     * @return the repositories to resolve from, in the same order
+     */
+    public List<RemoteRepository> toResolutionRepositories(List<Repository> repositories) {
+        if (repositories.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<RemoteRepository> remote = new ArrayList<>(repositories.size());
+        for (Repository repository : repositories) {
+            remote.add(toRemoteRepository(repository));
+        }
+        return repositorySystem.newResolutionRepositories(
+                mavenSessionProvider.get().getRepositorySession(), remote);
+    }
+
     private static RepositoryPolicy toPolicy(org.apache.maven.model.RepositoryPolicy policy) {
         String updatePolicy = policy.getUpdatePolicy();
         String checksumPolicy = policy.getChecksumPolicy();
@@ -186,12 +210,35 @@ public class ResolverProjectBuilder {
         return project;
     }
 
-    /** Resolves parent and dependency POMs from the same repositories as the dependency itself. */
+    /**
+     * Resolves parent and dependency POMs from the same repositories as the dependency itself, plus the repositories
+     * its POMs declare. Like Maven, it tracks repositories by the id the POM gives them, and applies the settings to
+     * all declared repositories at once, so several repositories behind one mirror merge into that mirror.
+     */
     private final class ResolverModelResolver implements ModelResolver {
-        private final List<RemoteRepository> repositories;
+        private final List<RemoteRepository> external;
+
+        private final Map<String, Repository> declared;
+
+        private final Set<String> ids;
+
+        private List<RemoteRepository> repositories;
 
         private ResolverModelResolver(List<RemoteRepository> repositories) {
+            this.external = new ArrayList<>(repositories);
+            this.declared = new LinkedHashMap<>();
+            this.ids = new HashSet<>();
+            for (RemoteRepository repository : repositories) {
+                ids.add(repository.getId());
+            }
             this.repositories = new ArrayList<>(repositories);
+        }
+
+        private ResolverModelResolver(ResolverModelResolver original) {
+            this.external = new ArrayList<>(original.external);
+            this.declared = new LinkedHashMap<>(original.declared);
+            this.ids = new HashSet<>(original.ids);
+            this.repositories = new ArrayList<>(original.repositories);
         }
 
         @Override
@@ -227,19 +274,29 @@ public class ResolverProjectBuilder {
 
         @Override
         public void addRepository(Repository repository, boolean replace) {
-            RemoteRepository remote = toRemoteRepository(repository);
-            boolean known =
-                    repositories.stream().anyMatch(existing -> existing.getId().equals(remote.getId()));
-            if (known && !replace) {
-                return;
+            String id = repository.getId();
+            if (!ids.add(id)) {
+                if (!replace) {
+                    return;
+                }
+                external.removeIf(existing -> existing.getId().equals(id));
+                declared.remove(id);
             }
-            repositories.removeIf(existing -> existing.getId().equals(remote.getId()));
-            repositories.add(remote);
+            declared.put(id, repository);
+
+            Map<String, RemoteRepository> merged = new LinkedHashMap<>();
+            for (RemoteRepository remote : external) {
+                merged.putIfAbsent(remote.getId(), remote);
+            }
+            for (RemoteRepository remote : toResolutionRepositories(new ArrayList<>(declared.values()))) {
+                merged.putIfAbsent(remote.getId(), remote);
+            }
+            repositories = new ArrayList<>(merged.values());
         }
 
         @Override
         public ModelResolver newCopy() {
-            return new ResolverModelResolver(repositories);
+            return new ResolverModelResolver(this);
         }
 
         private String resolveVersion(String groupId, String artifactId, String version)

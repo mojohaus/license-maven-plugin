@@ -225,12 +225,12 @@ public class DependenciesTool {
     /**
      * Maven resolves a dependency from the repositories that the POMs on its way declare. Reading the POM of the
      * dependency with the repositories of the project only would not find a POM that is hosted by such a repository,
-     * so the repositories declared by the POMs that lead to it are added to the project repositories.
+     * so the repositories declared by the POMs that lead to it are added to the project repositories, with the
+     * mirrors, proxies and authentication of the settings applied.
      */
-    private static List<RemoteRepository> repositoriesFor(
+    private List<RemoteRepository> repositoriesFor(
             Artifact artifact, List<RemoteRepository> remoteRepositories, Map<String, MavenProject> builtProjects) {
-        Map<String, RemoteRepository> repositories = new LinkedHashMap<>();
-        addRepositories(repositories, remoteRepositories);
+        Map<String, Repository> declared = new LinkedHashMap<>();
         List<String> trail = artifact.getDependencyTrail();
         if (trail != null) {
             // the first element of the trail is the project itself, the last one the artifact
@@ -238,12 +238,14 @@ public class DependenciesTool {
                 MavenProject ancestor = builtProjects.get(trail.get(i));
                 if (ancestor != null && ancestor.getModel() != null) {
                     for (Repository repository : ancestor.getModel().getRepositories()) {
-                        repositories.putIfAbsent(
-                                repository.getId(), ResolverProjectBuilder.toRemoteRepository(repository));
+                        declared.putIfAbsent(repository.getId(), repository);
                     }
                 }
             }
         }
+        Map<String, RemoteRepository> repositories = new LinkedHashMap<>();
+        addRepositories(repositories, remoteRepositories);
+        addRepositories(repositories, projectBuilder.toResolutionRepositories(new ArrayList<>(declared.values())));
         return new ArrayList<>(repositories.values());
     }
 
