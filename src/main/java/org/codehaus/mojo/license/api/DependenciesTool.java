@@ -156,8 +156,8 @@ public class DependenciesTool {
                 }
                 String stubError = ResolverProjectBuilder.stubError(depMavenProject);
                 if (stubError != null) {
+                    // keep the dependency: reports list it even when its POM cannot be read
                     LOG.warn("Unable to obtain POM for artifact: {} ({})", artifact, stubError);
-                    continue;
                 }
                 depMavenProject.getArtifact().setScope(artifact.getScope());
 

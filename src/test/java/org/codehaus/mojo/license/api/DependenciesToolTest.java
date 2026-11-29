@@ -74,14 +74,14 @@ class DependenciesToolTest {
     }
 
     @Test
-    void unresolvablePomIsSkipped() throws Exception {
+    void unresolvablePomIsKeptForTheReport() throws Exception {
         ResolverProjectBuilder projectBuilder = mock(ResolverProjectBuilder.class);
         MavenProject stub = new MavenProject();
         stub.setArtifact(artifact());
         stub.setContextValue(ResolverProjectBuilder.STUB_ERROR_KEY, "POM not found");
         when(projectBuilder.build(any(Artifact.class), anyList())).thenReturn(stub);
 
-        assertTrue(load(projectBuilder).isEmpty());
+        assertTrue(load(projectBuilder).containsValue(stub));
     }
 
     @Test
