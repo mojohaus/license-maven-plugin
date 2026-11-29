@@ -150,6 +150,10 @@ public class LicensedArtifactResolver {
                     final MavenProject project = projectBuilder.build(
                             artifact, projectBuilder.repositoriesFor(artifact, remoteRepositories, builtProjects));
                     builtProjects.put(artifact.getId(), project);
+                    String stubError = ResolverProjectBuilder.stubError(project);
+                    if (stubError != null) {
+                        laBuilder.errorMessage("Could not create effective POM for '" + id + "': " + stubError);
+                    }
                     if (extendedInfo) {
                         laBuilder.setName(project.getName());
                         laBuilder.setInceptionYear(project.getInceptionYear());
