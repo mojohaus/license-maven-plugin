@@ -251,6 +251,26 @@ class ResolverProjectBuilderTest {
     }
 
     @Test
+    void pomRepositoryWithInvalidUrlIsIgnored() {
+        List<RemoteRepository> repositories = builder.toResolutionRepositories(
+                Collections.singletonList(repository("bad", "${distMgmtSnapshotsUrl}")));
+
+        assertTrue(repositories.isEmpty());
+        verify(repositorySystem, never()).newResolutionRepositories(any(), anyList());
+    }
+
+    @Test
+    void settingsRejectionFallsBackToTheRawRepositories() {
+        when(repositorySystem.newResolutionRepositories(any(), anyList()))
+                .thenThrow(new IllegalArgumentException("Invalid RemoteRepositories"));
+        Repository declared = repository("extra", "https://extra.example.com/maven");
+
+        List<RemoteRepository> repositories = builder.toResolutionRepositories(Collections.singletonList(declared));
+
+        assertEquals(Collections.singletonList(ResolverProjectBuilder.toRemoteRepository(declared)), repositories);
+    }
+
+    @Test
     void parentIsResolvedThroughTheMirrorOfARepositoryDeclaredInThePom() throws Exception {
         RemoteRepository mirror = mirrorOf("extra");
         when(repositorySystem.newResolutionRepositories(any(), anyList()))

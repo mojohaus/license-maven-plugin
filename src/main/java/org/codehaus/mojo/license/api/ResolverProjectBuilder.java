@@ -28,6 +28,8 @@ import javax.inject.Provider;
 import javax.inject.Singleton;
 
 import java.io.File;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -152,10 +154,32 @@ public class ResolverProjectBuilder {
         }
         List<RemoteRepository> remote = new ArrayList<>(repositories.size());
         for (Repository repository : repositories) {
-            remote.add(toRemoteRepository(repository));
+            RemoteRepository converted = toRemoteRepository(repository);
+            String url = converted.getUrl();
+            if (url == null || url.isEmpty()) {
+                LOG.debug("Ignoring repository '{}' without a URL", converted.getId());
+                continue;
+            }
+            try {
+                new URI(url);
+            } catch (URISyntaxException e) {
+                // a POM can leave a property such as ${distMgmtSnapshotsUrl} uninterpolated; Resolver 2 rejects it
+                LOG.debug("Ignoring repository '{}' with invalid URL '{}'", converted.getId(), url, e);
+                continue;
+            }
+            remote.add(converted);
         }
-        return repositorySystem.newResolutionRepositories(
-                mavenSessionProvider.get().getRepositorySession(), remote);
+        if (remote.isEmpty()) {
+            return Collections.emptyList();
+        }
+        try {
+            return repositorySystem.newResolutionRepositories(
+                    mavenSessionProvider.get().getRepositorySession(), remote);
+        } catch (IllegalArgumentException e) {
+            // other malformed repositories must not prevent the POM from being read
+            LOG.debug("Ignoring repositories rejected by Resolver: {}", remote, e);
+            return remote;
+        }
     }
 
     /**
