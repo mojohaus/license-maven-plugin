@@ -64,6 +64,7 @@ import org.mockito.ArgumentCaptor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -144,7 +145,7 @@ class ResolverProjectBuilderTest {
 
     @Test
     void unresolvablePomGivesStubWithDependencyCoordinates() throws Exception {
-        doThrow(new ArtifactResolutionException(Collections.<ArtifactResult>emptyList()))
+        doThrow(new ArtifactResolutionException(Collections.<ArtifactResult>emptyList(), "POM not found"))
                 .when(repositorySystem)
                 .resolveArtifact(any(), any());
 
@@ -154,7 +155,19 @@ class ResolverProjectBuilderTest {
         assertEquals("lib", project.getArtifact().getArtifactId());
         assertEquals("1.0", project.getArtifact().getVersion());
         assertTrue(project.getLicenses().isEmpty());
+        assertEquals("POM not found", ResolverProjectBuilder.stubError(project));
         verify(modelBuilder, never()).build(any(ModelBuildingRequest.class));
+    }
+
+    @Test
+    void builtProjectHasNoStubError() throws Exception {
+        ModelBuildingResult result = mock(ModelBuildingResult.class);
+        when(result.getEffectiveModel()).thenReturn(new Model());
+        when(modelBuilder.build(any(ModelBuildingRequest.class))).thenReturn(result);
+
+        MavenProject project = builder.build(artifact(), Collections.singletonList(CENTRAL));
+
+        assertNull(ResolverProjectBuilder.stubError(project));
     }
 
     @Test

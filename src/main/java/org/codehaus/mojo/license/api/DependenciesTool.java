@@ -154,6 +154,11 @@ public class DependenciesTool {
                     LOG.warn("Unable to obtain POM for artifact: {}", artifact, e);
                     continue;
                 }
+                String stubError = ResolverProjectBuilder.stubError(depMavenProject);
+                if (stubError != null) {
+                    LOG.warn("Unable to obtain POM for artifact: {} ({})", artifact, stubError);
+                    continue;
+                }
                 depMavenProject.getArtifact().setScope(artifact.getScope());
 
                 // In case maven-metadata.xml has different artifactId, groupId or version.

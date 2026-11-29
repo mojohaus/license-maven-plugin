@@ -30,10 +30,13 @@ import java.util.TreeMap;
 import org.apache.maven.artifact.Artifact;
 import org.apache.maven.artifact.DefaultArtifact;
 import org.apache.maven.artifact.handler.DefaultArtifactHandler;
+import org.apache.maven.model.Model;
+import org.apache.maven.model.building.ModelBuildingException;
 import org.apache.maven.project.MavenProject;
 import org.eclipse.aether.repository.RemoteRepository;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.mock;
@@ -68,6 +71,47 @@ class DependenciesToolTest {
                 new TreeMap<>());
 
         verify(projectBuilder).build(any(Artifact.class), anyList());
+    }
+
+    @Test
+    void unresolvablePomIsSkipped() throws Exception {
+        ResolverProjectBuilder projectBuilder = mock(ResolverProjectBuilder.class);
+        MavenProject stub = new MavenProject();
+        stub.setArtifact(artifact());
+        stub.setContextValue(ResolverProjectBuilder.STUB_ERROR_KEY, "POM not found");
+        when(projectBuilder.build(any(Artifact.class), anyList())).thenReturn(stub);
+
+        assertTrue(load(projectBuilder).isEmpty());
+    }
+
+    @Test
+    void unbuildablePomIsSkipped() throws Exception {
+        ResolverProjectBuilder projectBuilder = mock(ResolverProjectBuilder.class);
+        when(projectBuilder.build(any(Artifact.class), anyList()))
+                .thenThrow(new ModelBuildingException(new Model(), "org.test:dependency:1.0", Collections.emptyList()));
+
+        assertTrue(load(projectBuilder).isEmpty());
+    }
+
+    private static java.util.SortedMap<String, MavenProject> load(ResolverProjectBuilder projectBuilder)
+            throws Exception {
+        ArtifactFilters filters = mock(ArtifactFilters.class);
+        when(filters.isIncluded(any(Artifact.class))).thenReturn(true);
+        MavenProjectDependenciesConfigurator configuration = mock(MavenProjectDependenciesConfigurator.class);
+        when(configuration.getArtifactFilters()).thenReturn(filters);
+        when(configuration.isIncludeTransitiveDependencies()).thenReturn(true);
+
+        DependenciesTool tool = new DependenciesTool();
+        inject(tool, "projectBuilder", projectBuilder);
+
+        Artifact dependency = artifact();
+        List<RemoteRepository> repositories = Collections.singletonList(
+                new RemoteRepository.Builder("central", "default", "https://example.org").build());
+        return tool.loadProjectDependencies(
+                new ResolvedProjectDependencies(Collections.singleton(dependency), Collections.singleton(dependency)),
+                configuration,
+                repositories,
+                new TreeMap<>());
     }
 
     private static Artifact artifact() {
