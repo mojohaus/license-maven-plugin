@@ -129,6 +129,87 @@ class AbstractLicenseNameMojoTest {
         assertTrue(Arrays.asList(files.get(other.toFile())).contains("pom.xml"));
     }
 
+    @Test
+    void supportsAbsoluteIncludesAndExcludes() throws IOException {
+        Files.createDirectories(projectDir.resolve("src/generated"));
+        Files.write(projectDir.resolve("pom.xml"), new byte[0]);
+        Files.write(projectDir.resolve("src/Example.java"), new byte[0]);
+        Files.write(projectDir.resolve("src/Excluded.java"), new byte[0]);
+        Files.write(projectDir.resolve("src/generated/Gen.java"), new byte[0]);
+
+        MavenProject project = new MavenProject();
+        project.setFile(projectDir.resolve("pom.xml").toFile());
+        TestMojo mojo = new TestMojo();
+        mojo.project = project;
+
+        Map<File, String[]> files = new HashMap<>();
+        mojo.getFilesToTreatForRoots(
+                new String[] {projectDir.resolve("src").toAbsolutePath() + "/**"},
+                new String[] {
+                    projectDir.resolve("src/Excluded.java").toAbsolutePath().toString(),
+                    projectDir.resolve("src/generated").toAbsolutePath() + "/"
+                },
+                Arrays.asList(projectDir.toString()),
+                files);
+
+        List<String> included = Arrays.asList(files.get(projectDir.toFile()));
+        assertTrue(included.contains("src" + File.separator + "Example.java"));
+        assertFalse(included.contains("pom.xml"));
+        assertFalse(included.contains("src" + File.separator + "Excluded.java"));
+        assertFalse(included.contains("src" + File.separator + "generated" + File.separator + "Gen.java"));
+    }
+
+    @Test
+    void absoluteIncludesOnlyApplyToMatchingRoots() throws IOException {
+        Path src = projectDir.resolve("src");
+        Path other = projectDir.resolve("other");
+        Files.createDirectories(src);
+        Files.createDirectories(other);
+        Files.write(src.resolve("Example.java"), new byte[0]);
+        Files.write(other.resolve("Other.java"), new byte[0]);
+
+        MavenProject project = new MavenProject();
+        project.setFile(projectDir.resolve("pom.xml").toFile());
+        TestMojo mojo = new TestMojo();
+        mojo.project = project;
+
+        Map<File, String[]> files = new HashMap<>();
+        mojo.getFilesToTreatForRoots(
+                new String[] {src.toAbsolutePath() + "/**"},
+                null,
+                Arrays.asList(src.toString(), other.toString()),
+                files);
+
+        assertTrue(Arrays.asList(files.get(src.toFile())).contains("Example.java"));
+        assertFalse(files.containsKey(other.toFile()));
+    }
+
+    @Test
+    void absolutePatternAboveRootAppliesWhenRecursive() throws IOException {
+        Path src = projectDir.resolve("src");
+        Files.createDirectories(src);
+        Files.write(src.resolve("Example.java"), new byte[0]);
+        Files.write(src.resolve("Skip.java"), new byte[0]);
+        Files.write(src.resolve("readme.txt"), new byte[0]);
+
+        MavenProject project = new MavenProject();
+        project.setFile(projectDir.resolve("pom.xml").toFile());
+        TestMojo mojo = new TestMojo();
+        mojo.project = project;
+
+        Map<File, String[]> files = new HashMap<>();
+        mojo.getFilesToTreatForRoots(
+                new String[] {projectDir.toAbsolutePath() + "/**/*.java"},
+                new String[] {src.resolve("Skip.java").toAbsolutePath().toString()},
+                Arrays.asList(src.toString()),
+                files);
+
+        List<String> included = Arrays.asList(files.get(src.toFile()));
+        assertTrue(included.contains("Example.java"));
+        assertFalse(included.contains("Skip.java"));
+        assertFalse(included.contains("readme.txt"));
+    }
+
     private static class TestMojo extends AbstractLicenseNameMojo {
 
         TestMojo() {

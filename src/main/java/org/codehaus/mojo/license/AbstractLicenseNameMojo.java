@@ -302,7 +302,6 @@ public abstract class AbstractLicenseNameMojo extends AbstractLicenseMojo {
     void getFilesToTreatForRoots(String[] includes, String[] excludes, List<String> roots, Map<File, String[]> files) {
 
         DirectoryScanner ds = new DirectoryScanner();
-        ds.setIncludes(includes);
         for (String src : roots) {
 
             File f = new File(src);
@@ -313,12 +312,22 @@ public abstract class AbstractLicenseNameMojo extends AbstractLicenseMojo {
 
             LOG.debug("discovering source files in {}", src);
 
+            Path rootPath = f.toPath().toAbsolutePath().normalize();
+            if (includes != null) {
+                List<String> scanIncludes = relativizePatterns(includes, rootPath);
+                if (scanIncludes.isEmpty()) {
+                    continue;
+                }
+                ds.setIncludes(scanIncludes.toArray(new String[0]));
+            } else {
+                ds.setIncludes(null);
+            }
+
             ds.setBasedir(f);
             List<String> scanExcludes = new ArrayList<>();
             if (excludes != null) {
-                Collections.addAll(scanExcludes, excludes);
+                scanExcludes.addAll(relativizePatterns(excludes, rootPath));
             }
-            Path rootPath = f.toPath().toAbsolutePath().normalize();
             List<String> excludedModules = new ArrayList<>();
             for (String module : getProject().getModules()) {
                 Path modulePath = new File(getProject().getBasedir(), module)
@@ -524,6 +533,47 @@ public abstract class AbstractLicenseNameMojo extends AbstractLicenseMojo {
     // ----------------------------------------------------------------------
     // Private Methods
     // ----------------------------------------------------------------------
+
+    private static List<String> relativizePatterns(String[] patterns, Path rootPath) {
+        List<String> resolved = new ArrayList<>(patterns.length);
+        for (String pattern : patterns) {
+            String relative = relativizePattern(pattern, rootPath);
+            if (relative != null) {
+                resolved.add(relative);
+            }
+        }
+        return resolved;
+    }
+
+    private static String relativizePattern(String pattern, Path rootPath) {
+        if (pattern == null || !new File(pattern).isAbsolute()) {
+            return pattern;
+        }
+        int wildcardIndex = StringUtils.indexOfAny(pattern, '*', '?');
+        String prefix;
+        String suffix;
+        if (wildcardIndex >= 0) {
+            int sep = Math.max(pattern.lastIndexOf('/', wildcardIndex), pattern.lastIndexOf('\\', wildcardIndex));
+            prefix = pattern.substring(0, sep + 1);
+            suffix = pattern.substring(sep + 1);
+        } else {
+            prefix = pattern;
+            suffix = (pattern.endsWith("/") || pattern.endsWith("\\")) ? "**" : "";
+        }
+        Path prefixPath = new File(prefix).toPath().toAbsolutePath().normalize();
+        if (prefixPath.startsWith(rootPath)) {
+            if (prefixPath.equals(rootPath)) {
+                return suffix.isEmpty() ? null : suffix;
+            }
+            String relative = rootPath.relativize(prefixPath).toString();
+            return suffix.isEmpty() ? relative : relative + File.separator + suffix;
+        }
+        if (rootPath.startsWith(prefixPath)
+                && (suffix.equals("**") || suffix.startsWith("**/") || suffix.startsWith("**\\"))) {
+            return suffix;
+        }
+        return null;
+    }
 
     private void addPropertiesToContext(Properties properties, String prefix, Map<String, Object> context) {
         @SuppressWarnings({"rawtypes", "unchecked"})
