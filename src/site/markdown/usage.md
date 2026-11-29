@@ -1,6 +1,3 @@
-title: Usage
-date: 2010-10-16
-
 <!--
 #%L
 License Maven Plugin

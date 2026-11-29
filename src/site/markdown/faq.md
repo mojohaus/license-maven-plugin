@@ -1,5 +1,3 @@
-title: Frequently Asked Questions
-
 <!--
 #%L
 License Maven Plugin

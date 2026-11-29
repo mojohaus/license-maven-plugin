@@ -1,6 +1,3 @@
-title: Thirdparty Licenses Examples
-date: 2013-01-01
-
 <!--
 #%L
 License Maven Plugin
@@ -23,8 +20,8 @@ License along with this program.  If not, see
 #L%
 -->
 
-Third-party
-===========
+Third-party Licenses Examples
+=============================
 
 The license-maven-plugin provides some goals to help deal with dependencies that do not provide license metadata in their pom.xml files. These are referred to as 'third party' items. The overall goal is to allow you keep track of your dependencies' licenses, through build warnings, errors, output files, or site plugin report content.
 
