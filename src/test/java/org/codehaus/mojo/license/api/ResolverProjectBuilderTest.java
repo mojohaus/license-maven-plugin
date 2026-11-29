@@ -68,6 +68,8 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -86,12 +88,14 @@ class ResolverProjectBuilderTest {
     /** Repository URLs of each POM request, copied when the request is made. */
     private final Map<String, List<String>> requestedFrom = new HashMap<>();
 
+    private final RepositorySystemSession repositorySession = mock(RepositorySystemSession.class);
+
     private ResolverProjectBuilder builder;
 
     @BeforeEach
     void setUp() throws Exception {
         MavenSession mavenSession = mock(MavenSession.class);
-        when(mavenSession.getRepositorySession()).thenReturn(mock(RepositorySystemSession.class));
+        when(mavenSession.getRepositorySession()).thenReturn(repositorySession);
         Provider<MavenSession> sessionProvider = () -> mavenSession;
 
         builder = new ResolverProjectBuilder();
@@ -106,6 +110,9 @@ class ResolverProjectBuilderTest {
             result.setArtifact(request.getArtifact().setFile(new File("target/test.pom")));
             return result;
         });
+        // no mirrors, proxies or authentication configured
+        when(repositorySystem.newResolutionRepositories(any(), anyList()))
+                .thenAnswer(invocation -> new ArrayList<>(invocation.<List<RemoteRepository>>getArgument(1)));
     }
 
     @Test
@@ -223,6 +230,74 @@ class ResolverProjectBuilderTest {
         assertEquals(
                 Arrays.asList("https://extra.example.com/maven", "https://mirror.example.com/maven"),
                 requestedFrom.get("replaced"));
+    }
+
+    @Test
+    void pomRepositoriesGoThroughTheSettings() {
+        RemoteRepository mirror = mirrorOf("extra");
+        when(repositorySystem.newResolutionRepositories(any(), anyList()))
+                .thenReturn(Collections.singletonList(mirror));
+
+        List<RemoteRepository> repositories = builder.toResolutionRepositories(
+                Collections.singletonList(repository("extra", "https://extra.example.com/maven")));
+
+        assertEquals(Collections.singletonList(mirror), repositories);
+        ArgumentCaptor<List<RemoteRepository>> requested = ArgumentCaptor.forClass(List.class);
+        verify(repositorySystem).newResolutionRepositories(same(repositorySession), requested.capture());
+        assertEquals(1, requested.getValue().size());
+        assertEquals("extra", requested.getValue().get(0).getId());
+        assertEquals(
+                "https://extra.example.com/maven", requested.getValue().get(0).getUrl());
+    }
+
+    @Test
+    void parentIsResolvedThroughTheMirrorOfARepositoryDeclaredInThePom() throws Exception {
+        RemoteRepository mirror = mirrorOf("extra");
+        when(repositorySystem.newResolutionRepositories(any(), anyList()))
+                .thenReturn(Collections.singletonList(mirror));
+        whenBuilding(resolver -> {
+            resolver.addRepository(repository("extra", "https://extra.example.com/maven"));
+            resolver.resolveModel("com.example", "parent", "1.0");
+        });
+
+        builder.build(artifact(), Collections.singletonList(CENTRAL));
+
+        assertEquals(
+                Arrays.asList("https://repo.maven.apache.org/maven2", "https://mirror.example.com/maven"),
+                requestedFrom.get("parent"));
+    }
+
+    @Test
+    void repositoriesBehindOneMirrorAreMirroredTogether() throws Exception {
+        List<List<String>> mirrored = new ArrayList<>();
+        when(repositorySystem.newResolutionRepositories(any(), anyList())).thenAnswer(invocation -> {
+            List<String> ids = new ArrayList<>();
+            for (RemoteRepository repository : invocation.<List<RemoteRepository>>getArgument(1)) {
+                ids.add(repository.getId());
+            }
+            mirrored.add(ids);
+            return Collections.singletonList(mirrorOf("first"));
+        });
+        whenBuilding(resolver -> {
+            resolver.addRepository(repository("first", "https://first.example.com/maven"));
+            resolver.addRepository(repository("second", "https://second.example.com/maven"));
+            resolver.resolveModel("com.example", "parent", "1.0");
+        });
+
+        builder.build(artifact(), Collections.singletonList(CENTRAL));
+
+        // the second repository is not dropped because its mirror is already known
+        assertEquals(Arrays.asList("first", "second"), mirrored.get(mirrored.size() - 1));
+        assertEquals(
+                Arrays.asList("https://repo.maven.apache.org/maven2", "https://mirror.example.com/maven"),
+                requestedFrom.get("parent"));
+    }
+
+    private static RemoteRepository mirrorOf(String id) {
+        return new RemoteRepository.Builder("mirror", "default", "https://mirror.example.com/maven")
+                .setMirroredRepositories(Collections.singletonList(
+                        new RemoteRepository.Builder(id, "default", "https://" + id + ".example.com/maven").build()))
+                .build();
     }
 
     private interface ResolverCalls {
