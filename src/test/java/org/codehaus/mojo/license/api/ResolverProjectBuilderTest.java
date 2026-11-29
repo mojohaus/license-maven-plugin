@@ -293,6 +293,30 @@ class ResolverProjectBuilderTest {
                 requestedFrom.get("parent"));
     }
 
+    @Test
+    void ancestorRepositoriesGoThroughTheSettings() {
+        RemoteRepository mirror = mirrorOf("extra");
+        when(repositorySystem.newResolutionRepositories(any(), anyList()))
+                .thenReturn(Collections.singletonList(mirror));
+
+        Model model = new Model();
+        model.addRepository(repository("extra", "https://extra.example.com/maven"));
+        MavenProject ancestor = new MavenProject(model);
+        Artifact artifact = artifact();
+        artifact.setDependencyTrail(Arrays.asList("project", "ancestor", "com.example:lib:1.0"));
+        Map<String, MavenProject> builtProjects = new HashMap<>();
+        builtProjects.put("ancestor", ancestor);
+
+        List<RemoteRepository> repositories =
+                builder.repositoriesFor(artifact, Collections.singletonList(CENTRAL), builtProjects);
+
+        assertEquals(Arrays.asList(CENTRAL, mirror), repositories);
+        ArgumentCaptor<List<RemoteRepository>> requested = ArgumentCaptor.forClass(List.class);
+        verify(repositorySystem).newResolutionRepositories(same(repositorySession), requested.capture());
+        assertEquals(1, requested.getValue().size());
+        assertEquals("extra", requested.getValue().get(0).getId());
+    }
+
     private static RemoteRepository mirrorOf(String id) {
         return new RemoteRepository.Builder("mirror", "default", "https://mirror.example.com/maven")
                 .setMirroredRepositories(Collections.singletonList(
