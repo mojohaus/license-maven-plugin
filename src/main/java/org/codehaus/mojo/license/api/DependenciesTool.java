@@ -29,7 +29,6 @@ import javax.inject.Singleton;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -37,7 +36,6 @@ import java.util.SortedMap;
 import java.util.TreeMap;
 
 import org.apache.maven.artifact.Artifact;
-import org.apache.maven.model.Repository;
 import org.apache.maven.model.building.ModelBuildingException;
 import org.apache.maven.project.MavenProject;
 import org.codehaus.mojo.license.utils.MojoHelper;
@@ -151,7 +149,7 @@ public class DependenciesTool {
                 // build project from its POM, with the repositories declared by the POMs on its dependency trail
                 try {
                     depMavenProject = projectBuilder.build(
-                            artifact, repositoriesFor(artifact, remoteRepositories, builtProjects));
+                            artifact, projectBuilder.repositoriesFor(artifact, remoteRepositories, builtProjects));
                 } catch (ModelBuildingException e) {
                     LOG.warn("Unable to obtain POM for artifact: {}", artifact, e);
                     continue;
@@ -220,40 +218,5 @@ public class DependenciesTool {
     private static int trailLength(Artifact artifact) {
         final List<String> trail = artifact.getDependencyTrail();
         return trail == null ? 0 : trail.size();
-    }
-
-    /**
-     * Maven resolves a dependency from the repositories that the POMs on its way declare. Reading the POM of the
-     * dependency with the repositories of the project only would not find a POM that is hosted by such a repository,
-     * so the repositories declared by the POMs that lead to it are added to the project repositories, with the
-     * mirrors, proxies and authentication of the settings applied.
-     */
-    private List<RemoteRepository> repositoriesFor(
-            Artifact artifact, List<RemoteRepository> remoteRepositories, Map<String, MavenProject> builtProjects) {
-        Map<String, Repository> declared = new LinkedHashMap<>();
-        List<String> trail = artifact.getDependencyTrail();
-        if (trail != null) {
-            // the first element of the trail is the project itself, the last one the artifact
-            for (int i = 1; i < trail.size() - 1; i++) {
-                MavenProject ancestor = builtProjects.get(trail.get(i));
-                if (ancestor != null && ancestor.getModel() != null) {
-                    for (Repository repository : ancestor.getModel().getRepositories()) {
-                        declared.putIfAbsent(repository.getId(), repository);
-                    }
-                }
-            }
-        }
-        Map<String, RemoteRepository> repositories = new LinkedHashMap<>();
-        addRepositories(repositories, remoteRepositories);
-        addRepositories(repositories, projectBuilder.toResolutionRepositories(new ArrayList<>(declared.values())));
-        return new ArrayList<>(repositories.values());
-    }
-
-    private static void addRepositories(Map<String, RemoteRepository> target, List<RemoteRepository> repositories) {
-        if (repositories != null) {
-            for (RemoteRepository repository : repositories) {
-                target.putIfAbsent(repository.getId(), repository);
-            }
-        }
     }
 }

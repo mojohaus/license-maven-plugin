@@ -158,6 +158,44 @@ public class ResolverProjectBuilder {
                 mavenSessionProvider.get().getRepositorySession(), remote);
     }
 
+    /**
+     * Returns the repositories to read the POM of an artifact from: the project repositories plus the repositories
+     * declared by the POMs on its dependency trail, with the settings applied to the latter.
+     *
+     * @param artifact           the dependency artifact
+     * @param remoteRepositories the project repositories
+     * @param builtProjects      the projects built so far, by artifact id
+     * @return the repositories to resolve the POM from
+     */
+    public List<RemoteRepository> repositoriesFor(
+            Artifact artifact, List<RemoteRepository> remoteRepositories, Map<String, MavenProject> builtProjects) {
+        Map<String, Repository> declared = new LinkedHashMap<>();
+        List<String> trail = artifact.getDependencyTrail();
+        if (trail != null) {
+            // the first element of the trail is the project itself, the last one the artifact
+            for (int i = 1; i < trail.size() - 1; i++) {
+                MavenProject ancestor = builtProjects.get(trail.get(i));
+                if (ancestor != null && ancestor.getModel() != null) {
+                    for (Repository repository : ancestor.getModel().getRepositories()) {
+                        declared.putIfAbsent(repository.getId(), repository);
+                    }
+                }
+            }
+        }
+        Map<String, RemoteRepository> repositories = new LinkedHashMap<>();
+        addRepositories(repositories, remoteRepositories);
+        addRepositories(repositories, toResolutionRepositories(new ArrayList<>(declared.values())));
+        return new ArrayList<>(repositories.values());
+    }
+
+    private static void addRepositories(Map<String, RemoteRepository> target, List<RemoteRepository> repositories) {
+        if (repositories != null) {
+            for (RemoteRepository repository : repositories) {
+                target.putIfAbsent(repository.getId(), repository);
+            }
+        }
+    }
+
     private static RepositoryPolicy toPolicy(org.apache.maven.model.RepositoryPolicy policy) {
         String updatePolicy = policy.getUpdatePolicy();
         String checksumPolicy = policy.getChecksumPolicy();

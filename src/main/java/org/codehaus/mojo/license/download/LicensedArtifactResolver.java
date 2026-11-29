@@ -26,6 +26,8 @@ import javax.inject.Inject;
 import javax.inject.Named;
 import javax.inject.Singleton;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -107,7 +109,14 @@ public class LicensedArtifactResolver {
 
         final Map<String, String> mergedLicenses = buildMergedLicenses(licenseMerges);
 
-        for (Artifact artifact : depArtifacts) {
+        // The projects built so far by artifact id: a POM may declare the repository of its own dependencies, so
+        // the ancestors of an artifact must be built before the artifact.
+        final Map<String, MavenProject> builtProjects = new HashMap<>();
+
+        final List<Artifact> sortedArtifacts = new ArrayList<>(depArtifacts);
+        sortedArtifacts.sort(Comparator.comparingInt(LicensedArtifactResolver::trailLength));
+
+        for (Artifact artifact : sortedArtifacts) {
 
             excludeArtifacts.put(artifact.getId(), artifact);
 
@@ -138,7 +147,9 @@ public class LicensedArtifactResolver {
                 // build project
                 final Builder laBuilder = LicensedArtifact.builder(artifact, extendedInfo);
                 try {
-                    final MavenProject project = projectBuilder.build(artifact, remoteRepositories);
+                    final MavenProject project = projectBuilder.build(
+                            artifact, projectBuilder.repositoriesFor(artifact, remoteRepositories, builtProjects));
+                    builtProjects.put(artifact.getId(), project);
                     if (extendedInfo) {
                         laBuilder.setName(project.getName());
                         laBuilder.setInceptionYear(project.getInceptionYear());
@@ -195,6 +206,11 @@ public class LicensedArtifactResolver {
         }
     }
     // CHECKSTYLE_ON: MethodLength
+
+    private static int trailLength(Artifact artifact) {
+        final List<String> trail = artifact.getDependencyTrail();
+        return trail == null ? 0 : trail.size();
+    }
 
     private static Map<String, String> buildMergedLicenses(List<String> licenseMerges) {
         final Map<String, String> mergedLicenses = new HashMap<>();
