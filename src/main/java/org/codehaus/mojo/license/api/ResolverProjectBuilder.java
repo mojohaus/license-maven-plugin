@@ -79,6 +79,11 @@ public class ResolverProjectBuilder {
 
     private static final String CONTEXT = "license-maven-plugin";
 
+    /**
+     * Context key under which a stub project records why its POM could not be resolved.
+     */
+    public static final String STUB_ERROR_KEY = ResolverProjectBuilder.class.getName() + ".stubError";
+
     @Inject
     private RepositorySystem repositorySystem;
 
@@ -116,8 +121,19 @@ public class ResolverProjectBuilder {
             return project;
         } catch (ArtifactResolutionException e) {
             LOG.debug("Unable to resolve the POM of {}", artifact.getId(), e);
-            return stub(artifact);
+            MavenProject stub = stub(artifact);
+            stub.setContextValue(STUB_ERROR_KEY, e.getMessage());
+            return stub;
         }
+    }
+
+    /**
+     * Returns why a project is a stub because its POM could not be resolved, or {@code null} if it was built from a
+     * POM.
+     */
+    public static String stubError(MavenProject project) {
+        Object value = project.getContextValue(STUB_ERROR_KEY);
+        return value instanceof String ? (String) value : null;
     }
 
     /**
