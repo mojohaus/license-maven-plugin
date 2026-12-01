@@ -118,7 +118,7 @@
   </ciManagement>
 
   <properties>
-    <sisuVersion>1.1.1</sisuVersion>
+    <sisuVersion>1.1.2</sisuVersion>
     <mavenVersion>3.9.16</mavenVersion>
     <resolverVersion>1.9.27</resolverVersion>
     <minimalMavenBuildVersion>3.9.0</minimalMavenBuildVersion>
@@ -283,7 +283,7 @@
     <dependency>
       <groupId>org.apache.commons</groupId>
       <artifactId>commons-lang3</artifactId>
-      <version>3.21.0</version>
+      <version>3.22.0</version>
     </dependency>
     <dependency>
       <groupId>commons-collections</groupId>
