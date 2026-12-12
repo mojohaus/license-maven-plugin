@@ -27,6 +27,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -137,7 +138,7 @@ class PersistentLicenseCacheTest {
         cache.store(URL, "0123456789".getBytes(StandardCharsets.UTF_8), null, null, null);
         final Path file = cache.entryPath(URL);
         final byte[] all = Files.readAllBytes(file);
-        Files.write(file, java.util.Arrays.copyOf(all, all.length - 3));
+        Files.write(file, Arrays.copyOf(all, all.length - 3));
 
         assertNull(cache.find(URL));
     }
@@ -175,7 +176,7 @@ class PersistentLicenseCacheTest {
             final List<Future<?>> futures = new ArrayList<>();
             for (int w = 0; w < writers; w++) {
                 final byte[] body = new byte[100_000];
-                java.util.Arrays.fill(body, (byte) ('a' + w));
+                Arrays.fill(body, (byte) ('a' + w));
                 futures.add(pool.submit(() -> {
                     start.await();
                     for (int i = 0; i < rounds; i++) {

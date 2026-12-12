@@ -25,6 +25,7 @@ package org.codehaus.mojo.license.api;
 import java.lang.reflect.Field;
 import java.util.Collections;
 import java.util.List;
+import java.util.SortedMap;
 import java.util.TreeMap;
 
 import org.apache.maven.artifact.Artifact;
@@ -93,8 +94,7 @@ class DependenciesToolTest {
         assertTrue(load(projectBuilder).isEmpty());
     }
 
-    private static java.util.SortedMap<String, MavenProject> load(ResolverProjectBuilder projectBuilder)
-            throws Exception {
+    private static SortedMap<String, MavenProject> load(ResolverProjectBuilder projectBuilder) throws Exception {
         ArtifactFilters filters = mock(ArtifactFilters.class);
         when(filters.isIncluded(any(Artifact.class))).thenReturn(true);
         MavenProjectDependenciesConfigurator configuration = mock(MavenProjectDependenciesConfigurator.class);

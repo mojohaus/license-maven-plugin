@@ -262,7 +262,7 @@ public class ResolverProjectBuilder {
         return result.getArtifact().getFile();
     }
 
-    private static Properties properties(java.util.Map<String, String> source) {
+    private static Properties properties(Map<String, String> source) {
         Properties properties = new Properties();
         properties.putAll(source);
         return properties;

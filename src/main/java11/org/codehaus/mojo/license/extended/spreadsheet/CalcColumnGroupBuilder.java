@@ -2,6 +2,7 @@ package org.codehaus.mojo.license.extended.spreadsheet;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Deque;
 import java.util.List;
 
@@ -157,8 +158,8 @@ class CalcColumnGroupBuilder {
     private static @NonNull ColumnGroup buildColumnGroupTree(int columnCount, @NonNull List<ColumnGroup> groups) {
         List<ColumnGroup> sortedGroups = new ArrayList<>(groups);
         // Sort by start column, and for equal starts put outer groups before inner groups.
-        sortedGroups.sort(java.util.Comparator.comparingInt((ColumnGroup group) -> group.startColumn)
-                .thenComparing(java.util.Comparator
+        sortedGroups.sort(Comparator.comparingInt((ColumnGroup group) -> group.startColumn)
+                .thenComparing(Comparator
                         /* Put the enclosing parent groups before the nested child groups,
                         so the parent group is always before the child group. */
                         .comparingInt((ColumnGroup group) -> group.endColumn)

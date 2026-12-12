@@ -253,10 +253,7 @@ class LicenseDownloaderTest {
 
                 assertTrue(result.isSuccess(), result.getErrorMessage());
                 assertEquals(
-                        text,
-                        new String(
-                                java.nio.file.Files.readAllBytes(new File(dir, "a.txt").toPath()),
-                                StandardCharsets.UTF_8));
+                        text, new String(Files.readAllBytes(new File(dir, "a.txt").toPath()), StandardCharsets.UTF_8));
             }
         });
     }
