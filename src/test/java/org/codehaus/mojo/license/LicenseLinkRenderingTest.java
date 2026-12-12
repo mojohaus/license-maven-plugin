@@ -31,6 +31,7 @@ import org.codehaus.mojo.license.api.DefaultThirdPartyDetails;
 import org.codehaus.mojo.license.api.ThirdPartyDetails;
 import org.codehaus.plexus.i18n.I18N;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentMatchers;
 import org.mockito.InOrder;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -91,7 +92,7 @@ class LicenseLinkRenderingTest {
         renderer(sink).renderLicense(details(license("MIT", null)), "MIT");
 
         verify(sink).text("MIT");
-        verify(sink, never()).link(org.mockito.ArgumentMatchers.anyString());
+        verify(sink, never()).link(ArgumentMatchers.anyString());
     }
 
     private static ThirdPartyReportRenderer renderer(Sink sink) {

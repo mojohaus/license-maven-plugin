@@ -23,12 +23,14 @@ package org.codehaus.mojo.license.download;
  */
 
 import java.io.File;
+import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -42,6 +44,7 @@ import org.codehaus.mojo.license.download.LicenseDownloader.LicenseDownloadResul
 import org.codehaus.mojo.license.download.PersistentLicenseCache.Source;
 import org.codehaus.mojo.license.spdx.SpdxLicenseList.Attachments.ContentSanitizer;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -195,8 +198,8 @@ class LicenseDownloaderCacheTest {
             assertTrue(result.isSuccess(), result.getErrorMessage());
             assertArrayEquals(BODY, Files.readAllBytes(result.getFile().toPath()));
             assertEquals(2, requests.get());
-            assertEquals(java.util.Arrays.asList("\"v1\""), ifNoneMatch);
-            assertEquals(java.util.Arrays.asList("Wed, 01 Jan 2025 00:00:00 GMT"), ifModifiedSince);
+            assertEquals(Arrays.asList("\"v1\""), ifNoneMatch);
+            assertEquals(Arrays.asList("Wed, 01 Jan 2025 00:00:00 GMT"), ifModifiedSince);
             assertEquals(1, cache.count(Source.REVALIDATED));
 
             /* the 304 restarted the clock */
@@ -291,8 +294,7 @@ class LicenseDownloaderCacheTest {
             port = s.getLocalPort();
         }
         try (LicenseDownloader d = downloader(cache(true))) {
-            org.junit.jupiter.api.Assertions.assertThrows(
-                    java.io.IOException.class, () -> download(d, "http://localhost:" + port + "/x", "a.txt"));
+            Assertions.assertThrows(IOException.class, () -> download(d, "http://localhost:" + port + "/x", "a.txt"));
         }
     }
 
