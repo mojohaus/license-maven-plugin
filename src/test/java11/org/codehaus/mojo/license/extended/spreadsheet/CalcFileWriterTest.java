@@ -96,7 +96,7 @@ class CalcFileWriterTest {
     }
 
     static Stream<GroupingExpectation> groupingExpectations() {
-        return java.util.stream.Stream.of(
+        return Stream.of(
                 // Without extended info there should be 1 main group with 4 subgroups.
                 new GroupingExpectation(
                         dependency("forbidden", FORBIDDEN),

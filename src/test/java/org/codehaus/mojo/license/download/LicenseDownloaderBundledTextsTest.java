@@ -27,6 +27,7 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Collections;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import com.sun.net.httpserver.HttpServer;
@@ -240,7 +241,7 @@ class LicenseDownloaderBundledTextsTest {
         }
     }
 
-    private static LicenseDownloader downloader(Proxy proxy, Mode mode, java.util.Map<String, ContentSanitizer> s) {
+    private static LicenseDownloader downloader(Proxy proxy, Mode mode, Map<String, ContentSanitizer> s) {
         final LicenseDownloader downloader = new LicenseDownloader(proxy, 5000, 5000, 5000, s, StandardCharsets.UTF_8);
         if (mode != null) {
             downloader.setBundledTextsMode(mode);

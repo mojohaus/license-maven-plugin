@@ -64,6 +64,7 @@ import org.codehaus.mojo.license.api.MavenProjectDependenciesConfigurator;
 import org.codehaus.mojo.license.download.BundledLicenseTexts;
 import org.codehaus.mojo.license.download.Cache;
 import org.codehaus.mojo.license.download.FileNameEntry;
+import org.codehaus.mojo.license.download.License;
 import org.codehaus.mojo.license.download.LicenseClassifier;
 import org.codehaus.mojo.license.download.LicenseDownloader;
 import org.codehaus.mojo.license.download.LicenseDownloader.LicenseDownloadResult;
@@ -1652,8 +1653,8 @@ public abstract class AbstractDownloadLicensesMojo extends AbstractLicensesXmlMo
                 depMavenProject.getArtifactId(),
                 depMavenProject.getVersion(),
                 depMavenProject.getExtendedInfos());
-        final List<org.codehaus.mojo.license.download.License> licenses = depMavenProject.getLicenses();
-        for (org.codehaus.mojo.license.download.License license : licenses) {
+        final List<License> licenses = depMavenProject.getLicenses();
+        for (License license : licenses) {
             dependencyProject.addLicense(new ProjectLicense(
                     license.getName(), license.getUrl(), license.getDistribution(), license.getComments(), null));
         }

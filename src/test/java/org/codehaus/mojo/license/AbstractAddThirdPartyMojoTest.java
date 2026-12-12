@@ -32,6 +32,7 @@ import org.apache.maven.project.MavenProjectHelper;
 import org.codehaus.mojo.license.api.DependenciesTool;
 import org.codehaus.mojo.license.api.ThirdPartyTool;
 import org.codehaus.mojo.license.model.LicenseMap;
+import org.codehaus.mojo.license.utils.SortedProperties;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -281,8 +282,8 @@ class AbstractAddThirdPartyMojoTest {
         }
 
         @Override
-        protected org.codehaus.mojo.license.utils.SortedProperties createUnsafeMapping() {
-            return new org.codehaus.mojo.license.utils.SortedProperties("UTF-8");
+        protected SortedProperties createUnsafeMapping() {
+            return new SortedProperties("UTF-8");
         }
 
         @Override

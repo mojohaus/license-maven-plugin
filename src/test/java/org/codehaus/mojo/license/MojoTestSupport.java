@@ -22,10 +22,13 @@ package org.codehaus.mojo.license;
  * #L%
  */
 
+import javax.xml.parsers.DocumentBuilderFactory;
+
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Field;
+import java.net.URISyntaxException;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -140,7 +143,7 @@ final class MojoTestSupport {
             throw new IllegalStateException("The plugin descriptor is generated in the process-classes phase");
         }
         try (InputStream in = Files.newInputStream(descriptor)) {
-            NodeList mojos = javax.xml.parsers.DocumentBuilderFactory.newInstance()
+            NodeList mojos = DocumentBuilderFactory.newInstance()
                     .newDocumentBuilder()
                     .parse(in)
                     .getElementsByTagName("mojo");
@@ -263,7 +266,7 @@ final class MojoTestSupport {
             source = new File(MojoTestSupport.class
                     .getResource("/update-file-header/" + resource)
                     .toURI());
-        } catch (java.net.URISyntaxException e) {
+        } catch (URISyntaxException e) {
             throw new IllegalStateException(e);
         }
         Path root = source.toPath();
