@@ -603,8 +603,8 @@ public class DefaultThirdPartyTool implements ThirdPartyTool {
                     LOG.debug(
                             "Overriding license(s) for dependency [{}] with [{}], overriden license(s): [{}]",
                             id,
-                            "(" + StringUtils.join(licenses, ") (") + ")",
-                            "(" + StringUtils.join(removedFrom.toArray(), ") (") + ")");
+                            "(" + String.join(") (", licenses) + ")",
+                            "(" + String.join(") (", removedFrom) + ")");
                 }
                 // add licenses to map
                 addLicense(licenseMap, project, licenses);
