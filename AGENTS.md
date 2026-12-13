@@ -64,8 +64,6 @@ The repository is a single Maven module, the plugin itself.
 - The scripts can use WireMock, Apache POI and odfdom, which are dependencies of the invoker
   plugin. Download tests start a WireMock server in `prebuild.groovy` and stop it in
   `postbuild.groovy`.
-- `download-licenses-basic`, `download-licenses-configured` and `download-licenses-force` are
-  excluded in the POM because they download from remote servers.
 - Tests that need Java 11 set `invoker.java.version = 11+` in `invoker.properties`.
 - They run in parallel (`invoker.parallelThreads`), so a test must not depend on another test's
   output. The forked builds get `JAVA_TOOL_OPTIONS=-XX:TieredStopAtLevel=1 -XX:+UseSerialGC`, so
