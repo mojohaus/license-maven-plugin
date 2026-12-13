@@ -567,12 +567,6 @@
                     <extraArtifact>org.apache.maven.plugins:maven-site-plugin:${maven-site-plugin.version}:maven-plugin</extraArtifact>
                     <extraArtifact>org.apache.maven.plugins:maven-project-info-reports-plugin:${maven-project-info-reports-plugin.version}:maven-plugin</extraArtifact>
                   </extraArtifacts>
-                  <pomExcludes>
-                    <!-- failed test on GH use remote resources -->
-                    <pomExclude>download-licenses-basic/pom.xml</pomExclude>
-                    <pomExclude>download-licenses-configured/pom.xml</pomExclude>
-                    <pomExclude>download-licenses-force/pom.xml</pomExclude>
-                  </pomExcludes>
                 </configuration>
               </execution>
             </executions>
