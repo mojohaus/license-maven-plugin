@@ -661,6 +661,28 @@
         <plugins>
           <plugin>
             <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-enforcer-plugin</artifactId>
+            <executions>
+              <execution>
+                <id>mojo-enforcer-rules</id>
+                <configuration>
+                  <rules>
+                    <enforceBytecodeVersion>
+                      <maxJdkVersion>${mojo.java.target}</maxJdkVersion>
+                      <!-- the ODS writer and its libraries are Java 11 code in META-INF/versions/11, never loaded on Java 8 -->
+                      <excludes>
+                        <exclude>org.odftoolkit:odfdom-java</exclude>
+                        <exclude>org.apache.jena:*</exclude>
+                        <exclude>com.github.ben-manes.caffeine:caffeine</exclude>
+                      </excludes>
+                    </enforceBytecodeVersion>
+                  </rules>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
             <artifactId>maven-compiler-plugin</artifactId>
             <executions>
               <!-- Compile Java 11+ specific code -->
