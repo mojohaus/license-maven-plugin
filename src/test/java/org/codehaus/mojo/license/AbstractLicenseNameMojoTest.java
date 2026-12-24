@@ -36,6 +36,7 @@ import org.apache.maven.project.MavenProjectHelper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
@@ -204,6 +205,33 @@ class AbstractLicenseNameMojoTest {
 
         assertTrue(Arrays.asList(files.get(src.toFile())).contains("Example.java"));
         assertFalse(files.containsKey(other.toFile()));
+    }
+
+    @Test
+    void leadingSeparatorStaysRelativeToTheRoot() throws IOException {
+        Files.createDirectories(projectDir.resolve("foo"));
+        Files.write(projectDir.resolve("foo/A.java"), new byte[0]);
+        Files.write(projectDir.resolve("B.java"), new byte[0]);
+        String nested = "foo" + File.separator + "A.java";
+
+        assertArrayEquals(new String[] {nested}, scanProjectDir("/foo/**", null));
+        assertArrayEquals(new String[] {"B.java"}, scanProjectDir("**", "/foo/**"));
+        assertArrayEquals(new String[] {nested}, scanProjectDir("**", "/B.java"));
+    }
+
+    private String[] scanProjectDir(String include, String exclude) {
+        MavenProject project = new MavenProject();
+        project.setFile(projectDir.resolve("pom.xml").toFile());
+        TestMojo mojo = new TestMojo();
+        mojo.project = project;
+
+        Map<File, String[]> files = new HashMap<>();
+        mojo.getFilesToTreatForRoots(
+                new String[] {include},
+                exclude == null ? null : new String[] {exclude},
+                Arrays.asList(projectDir.toString()),
+                files);
+        return files.get(projectDir.toFile());
     }
 
     @Test

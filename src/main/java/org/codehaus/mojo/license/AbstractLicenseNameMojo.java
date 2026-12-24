@@ -24,6 +24,7 @@ package org.codehaus.mojo.license;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -314,11 +315,7 @@ public abstract class AbstractLicenseNameMojo extends AbstractLicenseMojo {
 
             Path rootPath = f.toPath().toAbsolutePath().normalize();
             if (includes != null) {
-                List<String> scanIncludes = relativizePatterns(includes, rootPath);
-                if (scanIncludes.isEmpty()) {
-                    continue;
-                }
-                ds.setIncludes(scanIncludes.toArray(new String[0]));
+                ds.setIncludes(relativizePatterns(includes, rootPath).toArray(new String[0]));
             } else {
                 ds.setIncludes(null);
             }
@@ -548,14 +545,15 @@ public abstract class AbstractLicenseNameMojo extends AbstractLicenseMojo {
     private static List<String> relativizePatterns(String[] patterns, Path rootPath) {
         List<String> resolved = new ArrayList<>(patterns.length);
         for (String pattern : patterns) {
-            String relative = relativizePattern(pattern, rootPath);
-            if (relative != null) {
-                resolved.add(relative);
-            }
+            resolved.add(relativizePattern(pattern, rootPath));
         }
         return resolved;
     }
 
+    /**
+     * Makes an absolute pattern relative to the given root. A pattern that does not apply to the root is returned as is:
+     * the scanner ignores a leading separator, so an exclude like {@code /foo/**} keeps matching {@code foo/**}.
+     */
     private static String relativizePattern(String pattern, Path rootPath) {
         if (pattern == null || !new File(pattern).isAbsolute()) {
             return pattern;
@@ -571,19 +569,26 @@ public abstract class AbstractLicenseNameMojo extends AbstractLicenseMojo {
             prefix = pattern;
             suffix = (pattern.endsWith("/") || pattern.endsWith("\\")) ? "**" : "";
         }
-        Path prefixPath = new File(prefix).toPath().toAbsolutePath().normalize();
+        Path prefixPath;
+        try {
+            prefixPath = new File(prefix).toPath().toAbsolutePath().normalize();
+        } catch (InvalidPathException e) {
+            // not a path on this platform, but still a valid pattern
+            return pattern;
+        }
         if (prefixPath.startsWith(rootPath)) {
             if (prefixPath.equals(rootPath)) {
-                return suffix.isEmpty() ? null : suffix;
+                return suffix.isEmpty() ? pattern : suffix;
             }
             String relative = rootPath.relativize(prefixPath).toString();
             return suffix.isEmpty() ? relative : relative + File.separator + suffix;
         }
-        if (rootPath.startsWith(prefixPath)
+        if (prefixPath.getNameCount() > 0
+                && rootPath.startsWith(prefixPath)
                 && (suffix.equals("**") || suffix.startsWith("**/") || suffix.startsWith("**\\"))) {
             return suffix;
         }
-        return null;
+        return pattern;
     }
 
     private void addPropertiesToContext(Properties properties, String prefix, Map<String, Object> context) {
