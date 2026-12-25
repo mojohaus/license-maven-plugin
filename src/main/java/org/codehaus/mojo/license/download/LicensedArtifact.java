@@ -22,10 +22,8 @@ package org.codehaus.mojo.license.download;
  * #L%
  */
 
-import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Enumeration;
@@ -36,6 +34,7 @@ import java.util.Set;
 import java.util.jar.Attributes;
 import java.util.jar.Manifest;
 import java.util.zip.ZipEntry;
+import java.util.zip.ZipException;
 import java.util.zip.ZipFile;
 
 import org.apache.commons.collections.CollectionUtils;
@@ -50,8 +49,6 @@ import org.codehaus.mojo.license.extended.ExtendedInfo;
 import org.codehaus.mojo.license.extended.InfoFile;
 import org.codehaus.mojo.license.spdx.SpdxLicenseInfo;
 import org.codehaus.mojo.license.spdx.SpdxLicenseList;
-import org.jspecify.annotations.NonNull;
-import org.jspecify.annotations.Nullable;
 import org.osgi.framework.Constants;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -77,7 +74,6 @@ public class LicensedArtifact {
 
     private final List<String> errorMessages;
 
-    @Nullable
     private final ExtendedInfo extendedInfos;
 
     LicensedArtifact(
@@ -86,7 +82,7 @@ public class LicensedArtifact {
             String version,
             List<License> licenses,
             List<String> errorMessages,
-            @Nullable ExtendedInfo extendedInfos) {
+            ExtendedInfo extendedInfos) {
         super();
         this.groupId = groupId;
         this.artifactId = artifactId;
@@ -177,33 +173,14 @@ public class LicensedArtifact {
      * @return Extended information.
      * @since 2.1.0
      */
-    @Nullable
     public ExtendedInfo getExtendedInfos() {
         return extendedInfos;
-    }
-
-    @Override
-    public String toString() {
-        return "LicensedArtifact{" + "groupId='"
-                + groupId + '\'' + ", artifactId='"
-                + artifactId + '\'' + ", version='"
-                + version + '\'' + ", licenses="
-                + licenses + ", errorMessages="
-                + errorMessages + ", extendedInfos="
-                + extendedInfos + '}';
     }
 
     /**
      * A {@link LicensedArtifact} builder.
      */
     public static class Builder {
-        /**
-         * The magic string to identify normal Java compatible ZIP files.
-         *
-         * @see <a href="https://en.wikipedia.org/wiki/ZIP_(file_format)#File_headers">ZIP header</a>
-         */
-        private static final int ZIP_FILE_HEADER = 0x504b0304;
-
         public Builder(Artifact artifact, boolean useNonMavenData) {
             super();
             this.groupId = artifact.getGroupId();
@@ -242,54 +219,21 @@ public class LicensedArtifact {
             return new LicensedArtifact(groupId, artifactId, version, lics, msgs, extendedInfos);
         }
 
-        @Nullable
-        private ExtendedInfo extraInfosFromArtifact(@NonNull Artifact artifact) {
-            File artifactFile = artifact.getFile();
-            if (artifactFile == null) {
-                LOG.error("Artifact {} has no valid file set", artifact);
+        private ExtendedInfo extraInfosFromArtifact(Artifact artifact) {
+            if (artifact.getFile() == null) {
+                LOG.error("Artifact " + artifact + " has no valid file set");
                 return null;
             }
             ExtendedInfo result = new ExtendedInfo();
             result.setArtifact(artifact);
-
-            if (isValidZipFile(artifactFile)) {
-                readValidatedZipFile(artifactFile, result);
-            } else {
-                LOG.debug("Artifact file {} is not a ZIP archive", artifactFile);
+            // In a reactor build the artifact file can be a directory, such as target/classes.
+            if (!artifact.getFile().isFile() || !artifact.getFile().canRead()) {
+                LOG.debug(
+                        "Artifact file \"{}\" is not a readable file, no extended information read from it",
+                        artifact.getFile());
+                return result;
             }
-            return result;
-        }
-
-        /**
-         * Checks if the given file is a valid Java readable ZIP file with content.
-         *
-         * <p>Meaning: Even valid ZIP files don't count, when they're either empty or Multi-Volume ZIP-Archives.
-         *
-         * @param file The file to check.
-         * @return If the given file is a valid Java readable ZIP file with content.
-         */
-        private static boolean isValidZipFile(File file) {
-            if (!file.isFile() || !file.canRead() || file.length() <= Integer.BYTES) {
-                return false;
-            }
-
-            try (InputStream inputStream = Files.newInputStream(file.toPath())) {
-                byte[] signatureBytes = new byte[Integer.BYTES];
-                IOUtils.readFully(inputStream, signatureBytes);
-
-                int signature = ((signatureBytes[0] & 0xff) << 24)
-                        | ((signatureBytes[1] & 0xff) << 16)
-                        | ((signatureBytes[2] & 0xff) << 8)
-                        | (signatureBytes[3] & 0xff);
-                return signature == ZIP_FILE_HEADER;
-            } catch (IOException e) {
-                LOG.warn("Can't inspect ZIP (?) file \"{}\"", file, e);
-                return false;
-            }
-        }
-
-        private void readValidatedZipFile(File artifactFile, ExtendedInfo result) {
-            try (ZipFile zipFile = new ZipFile(artifactFile)) {
+            try (ZipFile zipFile = new ZipFile(artifact.getFile())) {
                 Enumeration<? extends ZipEntry> entries = zipFile.entries();
                 while (entries.hasMoreElements()) {
                     ZipEntry zipEntry = entries.nextElement();
@@ -309,29 +253,33 @@ public class LicensedArtifact {
                     } else if (fileName.equals("meta-inf/manifest.mf")) {
                         try (InputStream inputStream = zipFile.getInputStream(zipEntry)) {
                             Manifest manifest = new Manifest(inputStream);
-                            copyManifestToExtendedInfo(manifest, result);
+                            final Attributes mainAttributes = manifest.getMainAttributes();
+                            // Fetch Java standard JAR manifest attributes.
+                            final Object implementationVendor =
+                                    mainAttributes.get(Attributes.Name.IMPLEMENTATION_VENDOR);
+                            if (implementationVendor instanceof String) {
+                                result.setImplementationVendor((String) implementationVendor);
+                            }
+                            // Fetch OSGI framework JAR manifest attributes.
+                            final String bundleVendor = mainAttributes.getValue(Constants.BUNDLE_VENDOR);
+                            result.setBundleVendor(bundleVendor);
+                            final String bundleLicense = mainAttributes.getValue(Constants.BUNDLE_LICENSE);
+                            result.setBundleLicense(bundleLicense);
                         } catch (IOException e) {
                             LOG.warn("Error at reading data from jar manifest", e);
                         }
                     }
                 }
+            } catch (ZipException e) {
+                // Dependencies are not always archives: .pom, .exe, .so and .dylib artifacts all end up here.
+                LOG.debug(
+                        "Artifact file \"{}\" is not a ZIP archive, no extended information read from it",
+                        artifact.getFile(),
+                        e);
             } catch (IOException e) {
-                LOG.warn("Can't process ZIP file \"{}\"", artifactFile, e);
+                LOG.warn("Can't open zip file \"" + artifact.getFile() + "\"", e);
             }
-        }
-
-        private static void copyManifestToExtendedInfo(Manifest manifest, ExtendedInfo extendedInfo) {
-            final Attributes mainAttributes = manifest.getMainAttributes();
-            // Fetch Java standard JAR manifest attributes.
-            final Object implementationVendor = mainAttributes.get(Attributes.Name.IMPLEMENTATION_VENDOR);
-            if (implementationVendor instanceof String) {
-                extendedInfo.setImplementationVendor((String) implementationVendor);
-            }
-            // Fetch OSGI framework JAR manifest attributes.
-            final String bundleVendor = mainAttributes.getValue(Constants.BUNDLE_VENDOR);
-            extendedInfo.setBundleVendor(bundleVendor);
-            final String bundleLicense = mainAttributes.getValue(Constants.BUNDLE_LICENSE);
-            extendedInfo.setBundleLicense(bundleLicense);
+            return result;
         }
 
         private InfoFile buildInfoFile(ZipFile zipFile, ZipEntry zipEntry, InfoFile.Type type) {
@@ -376,7 +324,6 @@ public class LicensedArtifact {
          * @param copyrightMatchers Lines containing one of these strings are returned. Arguments must be all lowercase.
          * @return The found lines containing copyright claims.
          */
-        @Nullable
         private Set<String> scanForCopyrights(String[] lines, String... copyrightMatchers) {
             if (lines == null) {
                 return null;
@@ -393,14 +340,13 @@ public class LicensedArtifact {
             return result;
         }
 
-        @Nullable
         private Pair<String, String[]> readZipEntryTextLines(ZipFile zipFile, ZipEntry zipEntry) {
             try (InputStream inputStream = zipFile.getInputStream(zipEntry)) {
-                byte[] content = IOUtils.toByteArray(inputStream, (int) zipEntry.getSize());
+                byte[] content = IOUtils.readFully(inputStream, (int) zipEntry.getSize());
                 String contentString = new String(content);
                 return new ImmutablePair<>(contentString, contentString.split("\\R+"));
             } catch (IOException e) {
-                LOG.warn("Can't read zip file entry {}", zipEntry, e);
+                LOG.warn("Can't read zip file entry " + zipEntry, e);
                 return null;
             }
         }

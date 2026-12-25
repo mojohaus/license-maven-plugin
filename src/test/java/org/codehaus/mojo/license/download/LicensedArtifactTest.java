@@ -22,9 +22,11 @@ package org.codehaus.mojo.license.download;
  * #L%
  */
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.jar.Attributes;
@@ -37,7 +39,6 @@ import org.apache.maven.artifact.DefaultArtifact;
 import org.apache.maven.artifact.handler.DefaultArtifactHandler;
 import org.codehaus.mojo.license.extended.ExtendedInfo;
 import org.codehaus.mojo.license.extended.InfoFile;
-import org.jspecify.annotations.NonNull;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -57,7 +58,19 @@ class LicensedArtifactTest {
         final File file = new File(tempDir, "test-1.0.pom");
         Files.write(file.toPath(), "<project/>".getBytes(StandardCharsets.UTF_8));
 
-        final ExtendedInfo extendedInfo = extendedInfoOf(file, "pom");
+        final ExtendedInfo extendedInfo = quietExtendedInfoOf(file, "pom");
+
+        assertNotNull(extendedInfo);
+        assertTrue(extendedInfo.getInfoFiles().isEmpty());
+    }
+
+    /** A reactor dependency that is not packaged yet resolves to its {@code target/classes} directory. */
+    @Test
+    void extendedInfoOfDirectoryArtifact() throws IOException {
+        final File directory = new File(tempDir, "classes");
+        Files.createDirectory(directory.toPath());
+
+        final ExtendedInfo extendedInfo = quietExtendedInfoOf(directory, "jar");
 
         assertNotNull(extendedInfo);
         assertTrue(extendedInfo.getInfoFiles().isEmpty());
@@ -66,18 +79,37 @@ class LicensedArtifactTest {
     @Test
     void extendedInfoOfJarArtifact() throws IOException {
         final File file = new File(tempDir, "test-1.0.jar");
+        try (OutputStream out = Files.newOutputStream(file.toPath())) {
+            writeJar(out);
+        }
+
+        assertExtendedInfoOfJar(extendedInfoOf(file, "jar"));
+    }
+
+    /** A self-executing jar starts with a shell script instead of the ZIP signature. */
+    @Test
+    void extendedInfoOfJarArtifactWithShellPrefix() throws IOException {
+        final File file = new File(tempDir, "test-1.0.jar");
+        try (OutputStream out = Files.newOutputStream(file.toPath())) {
+            out.write("#!/bin/sh\nexec java -jar \"$0\" \"$@\"\n".getBytes(StandardCharsets.UTF_8));
+            writeJar(out);
+        }
+
+        assertExtendedInfoOfJar(extendedInfoOf(file, "jar"));
+    }
+
+    private static void writeJar(OutputStream out) throws IOException {
         final Manifest manifest = new Manifest();
         manifest.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
         manifest.getMainAttributes().put(Attributes.Name.IMPLEMENTATION_VENDOR, "The Test Project");
-        try (OutputStream out = Files.newOutputStream(file.toPath());
-                JarOutputStream jar = new JarOutputStream(out, manifest)) {
+        try (JarOutputStream jar = new JarOutputStream(out, manifest)) {
             jar.putNextEntry(new JarEntry("META-INF/LICENSE.txt"));
             jar.write("Apache License, Version 2.0".getBytes(StandardCharsets.UTF_8));
             jar.closeEntry();
         }
+    }
 
-        final ExtendedInfo extendedInfo = extendedInfoOf(file, "jar");
-
+    private static void assertExtendedInfoOfJar(ExtendedInfo extendedInfo) {
         assertNotNull(extendedInfo);
         assertEquals("The Test Project", extendedInfo.getImplementationVendor());
         assertEquals(1, extendedInfo.getInfoFiles().size());
@@ -86,14 +118,27 @@ class LicensedArtifactTest {
         assertEquals(InfoFile.Type.LICENSE, infoFile.getType());
     }
 
-    @NonNull
+    /** Like {@link #extendedInfoOf(File, String)}, and fails if anything is logged at the default level. */
+    private static ExtendedInfo quietExtendedInfoOf(File file, String type) {
+        final PrintStream originalErr = System.err;
+        final ByteArrayOutputStream err = new ByteArrayOutputStream();
+        final ExtendedInfo extendedInfo;
+        try {
+            System.setErr(new PrintStream(err, true));
+            extendedInfo = extendedInfoOf(file, type);
+        } finally {
+            System.setErr(originalErr);
+        }
+        assertEquals("", err.toString());
+        return extendedInfo;
+    }
+
     private static ExtendedInfo extendedInfoOf(File file, String type) {
         final Artifact artifact =
                 new DefaultArtifact("org.test", "test", "1.0", "compile", type, null, new DefaultArtifactHandler(type));
         artifact.setFile(file);
         final ExtendedInfo extendedInfo =
                 new LicensedArtifact.Builder(artifact, true).build().getExtendedInfos();
-        assertNotNull(extendedInfo);
         assertSame(artifact, extendedInfo.getArtifact());
         return extendedInfo;
     }
