@@ -33,6 +33,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.jar.Attributes;
 import java.util.jar.Manifest;
+import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipException;
 import java.util.zip.ZipFile;
@@ -59,6 +60,9 @@ import org.slf4j.LoggerFactory;
  */
 public class LicensedArtifact {
     private static final Logger LOG = LoggerFactory.getLogger(LicensedArtifact.class);
+
+    /** Files with these names should be readable as a ZIP archive. */
+    private static final Pattern ARCHIVE_FILE_NAME = Pattern.compile("(?i).*\\.(jar|war|ear|zip)");
 
     public static Builder builder(Artifact artifact, boolean useNonMavenData) {
         return new Builder(artifact, useNonMavenData);
@@ -227,9 +231,9 @@ public class LicensedArtifact {
             ExtendedInfo result = new ExtendedInfo();
             result.setArtifact(artifact);
             // In a reactor build the artifact file can be a directory, such as target/classes.
-            if (!artifact.getFile().isFile() || !artifact.getFile().canRead()) {
+            if (artifact.getFile().isDirectory()) {
                 LOG.debug(
-                        "Artifact file \"{}\" is not a readable file, no extended information read from it",
+                        "Artifact file \"{}\" is a directory, no extended information read from it",
                         artifact.getFile());
                 return result;
             }
@@ -272,10 +276,14 @@ public class LicensedArtifact {
                 }
             } catch (ZipException e) {
                 // Dependencies are not always archives: .pom, .exe, .so and .dylib artifacts all end up here.
-                LOG.debug(
-                        "Artifact file \"{}\" is not a ZIP archive, no extended information read from it",
-                        artifact.getFile(),
-                        e);
+                if (ARCHIVE_FILE_NAME.matcher(artifact.getFile().getName()).matches()) {
+                    LOG.warn("Can't open zip file \"" + artifact.getFile() + "\"", e);
+                } else {
+                    LOG.debug(
+                            "Artifact file \"{}\" is not a ZIP archive, no extended information read from it",
+                            artifact.getFile(),
+                            e);
+                }
             } catch (IOException e) {
                 LOG.warn("Can't open zip file \"" + artifact.getFile() + "\"", e);
             }

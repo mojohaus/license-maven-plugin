@@ -76,6 +76,20 @@ class LicensedArtifactTest {
         assertTrue(extendedInfo.getInfoFiles().isEmpty());
     }
 
+    /** A broken archive is not the same as a dependency that is no archive: its license information is missing. */
+    @Test
+    void extendedInfoOfBrokenJarArtifactWarns() throws IOException {
+        final File file = new File(tempDir, "test-1.0.jar");
+        Files.write(file.toPath(), "PK".getBytes(StandardCharsets.UTF_8));
+
+        assertWarnsAbout(file);
+    }
+
+    @Test
+    void extendedInfoOfMissingJarArtifactWarns() {
+        assertWarnsAbout(new File(tempDir, "test-1.0.jar"));
+    }
+
     @Test
     void extendedInfoOfJarArtifact() throws IOException {
         final File file = new File(tempDir, "test-1.0.jar");
@@ -118,19 +132,29 @@ class LicensedArtifactTest {
         assertEquals(InfoFile.Type.LICENSE, infoFile.getType());
     }
 
+    private static void assertWarnsAbout(File file) {
+        final ByteArrayOutputStream err = new ByteArrayOutputStream();
+        final ExtendedInfo extendedInfo = extendedInfoOf(file, "jar", err);
+        assertTrue(extendedInfo.getInfoFiles().isEmpty());
+        assertTrue(err.toString().contains("Can't open zip file"), err.toString());
+    }
+
     /** Like {@link #extendedInfoOf(File, String)}, and fails if anything is logged at the default level. */
     private static ExtendedInfo quietExtendedInfoOf(File file, String type) {
-        final PrintStream originalErr = System.err;
         final ByteArrayOutputStream err = new ByteArrayOutputStream();
-        final ExtendedInfo extendedInfo;
+        final ExtendedInfo extendedInfo = extendedInfoOf(file, type, err);
+        assertEquals("", err.toString());
+        return extendedInfo;
+    }
+
+    private static ExtendedInfo extendedInfoOf(File file, String type, ByteArrayOutputStream err) {
+        final PrintStream originalErr = System.err;
         try {
             System.setErr(new PrintStream(err, true));
-            extendedInfo = extendedInfoOf(file, type);
+            return extendedInfoOf(file, type);
         } finally {
             System.setErr(originalErr);
         }
-        assertEquals("", err.toString());
-        return extendedInfo;
     }
 
     private static ExtendedInfo extendedInfoOf(File file, String type) {
