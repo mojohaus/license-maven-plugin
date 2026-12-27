@@ -1,8 +1,5 @@
 # Agent guide for license-maven-plugin
 
-This file is for automated agents and human contributors working on this repository. It records
-what the code and the POMs do not make obvious.
-
 ## Layout
 
 The repository is a single Maven module, the plugin itself.
@@ -37,6 +34,9 @@ The repository is a single Maven module, the plugin itself.
   existing files.
 
 ## Unit tests
+
+For header changes, check the resulting file and run the goal again to catch duplicate headers or
+unexpected rewrites.
 
 - JUnit 5 with Mockito 4. There is no plugin testing harness: tests construct the mojos and
   helpers directly and mock their collaborators.
@@ -83,8 +83,7 @@ The repository is a single Maven module, the plugin itself.
 
 ## Documentation updates
 
-A change that users or contributors can notice ships with the documentation it affects, in the same pull
-request. A refactor with no visible effect needs none.
+Update affected docs in the same PR for user or contributor changes. Internal refactors need no docs.
 
 - A new goal, parameter or default: the Javadoc of the mojo field, which becomes the goal page, with `@since`
   set to the version in which the next release ships, and the goal list in `src/site/markdown/index.md`.
@@ -93,11 +92,10 @@ request. A refactor with no visible effect needs none.
   carries a version, written as `<version><!-- latest release --></version>`, so no example goes stale.
 - The metadata block of a page (`title:`, `date:`) has no `---` fences: Spotless would turn the closing fence
   into an underline and the page would render empty.
-- A page added, removed or renamed: the menu in `src/site/site.xml`. Never rename a published page; its URL is
-  linked from elsewhere.
+- Update the menu in `src/site/site.xml` when pages change. Preserve published URLs.
 - The Maven or Java requirement, or how to build and release: `README.md`, and the opening of
   `src/site/markdown/index.md`.
-- A new convention, build gate or test fixture: this file.
+- Record new conventions, gates and fixtures here.
 
 Check the result with `mvn site` and open `target/site/index.html`.
 
