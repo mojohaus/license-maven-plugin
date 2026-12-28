@@ -36,7 +36,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 
-import freemarker.template.Template;
 import org.apache.commons.io.IOUtils;
 import org.apache.maven.plugins.annotations.Mojo;
 import org.apache.maven.plugins.annotations.Parameter;
@@ -206,13 +205,6 @@ public class RemoveFileHeaderMojo extends AbstractLicenseNameMojo {
      * timestamp used for generation.
      */
     private long timestamp;
-
-    /**
-     * The freemarker template used to render the description section of the file header.
-     *
-     * @since 1.1
-     */
-    private Template descriptionTemplate0;
 
     /**
      * set of processed files
