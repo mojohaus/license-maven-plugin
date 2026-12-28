@@ -28,20 +28,19 @@ import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.io.StringReader;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
-import org.apache.commons.codec.binary.Hex;
+import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.io.FileUtils;
 
 /**
@@ -139,11 +138,8 @@ public class FileUtil {
     }
 
     public static String sha1(Path in) throws IOException {
-        try {
-            final MessageDigest md = MessageDigest.getInstance("SHA-1");
-            return Hex.encodeHexString(md.digest(Files.readAllBytes(in)));
-        } catch (NoSuchAlgorithmException e) {
-            throw new RuntimeException(e);
+        try (InputStream stream = Files.newInputStream(in)) {
+            return DigestUtils.sha1Hex(stream);
         }
     }
 
